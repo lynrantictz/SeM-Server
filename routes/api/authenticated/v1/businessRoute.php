@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Business\BusinessController;
+use App\Http\Controllers\Api\V1\Business\BusinessGuestWifiController;
 use App\Http\Controllers\Api\V1\Business\BusinessMenuSettingsController;
 use App\Http\Controllers\Api\V1\Business\BusinessOrderController;
 use App\Http\Controllers\Api\V1\Business\BusinessPaymentController;
@@ -87,7 +88,12 @@ Route::group(['prefix' => 'businesses'], function () {
     Route::get('{business}/logo', [BusinessController::class, 'logo']);
     Route::post('{business}/logo', [BusinessController::class, 'updateLogo']);
     Route::post('{business}/discovery-image', [BusinessController::class, 'updateDiscoveryImage']);
+    Route::post('{business}/discovery-gallery', [BusinessController::class, 'storeDiscoveryGalleryImage']);
+    Route::patch('{business}/discovery-gallery/order', [BusinessController::class, 'reorderDiscoveryGalleryImages']);
+    Route::delete('{business}/discovery-gallery/{image}', [BusinessController::class, 'deleteDiscoveryGalleryImage']);
     Route::patch('{business}/discovery-profile', [BusinessController::class, 'updateDiscoveryProfile']);
+    Route::get('{business}/guest-wifi', [BusinessGuestWifiController::class, 'show']);
+    Route::put('{business}/guest-wifi', [BusinessGuestWifiController::class, 'update']);
     Route::get('{business}/documents', [ComplianceDocumentController::class, 'businessIndex']);
     Route::post('{business}/documents', [ComplianceDocumentController::class, 'businessStore']);
     Route::get('{business}/documents/{document}/download', [ComplianceDocumentController::class, 'businessDownload']);

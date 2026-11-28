@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\Api\V1\Menu;
 
 use App\Http\Controllers\Api\BaseController;
+use App\Models\Business\BusinessGuestWifiSetting;
 use App\Models\Business\OrderingChannel;
 use App\Http\Controllers\Controller;
 use App\Models\Order\Order;
 use App\Models\Section\Code;
+use App\Models\Section\ServicePoint;
 use App\Repositories\Menu\CategoryRepository;
 use App\Services\MenuAvailabilityService;
 use App\Services\Business\BusinessActivationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class CategoryController extends BaseController
@@ -121,6 +124,9 @@ class CategoryController extends BaseController
         $data['menu_status'] = $businessStatus;
         $data['channel'] = $channel;
         $data['server_time_utc'] = now('UTC')->toIso8601String();
+        $data['guest_wifi'] = $channel === 'dine_in' && $codable instanceof \App\Models\Section\ServicePoint
+            ? app(\App\Services\Business\GuestWifiResolver::class)->forServicePoint($business, $codable)->all()
+            : [];
         $vat = $business->tax_allowed && $business->tax_status === 'vat_registered'
             ? $country?->taxes()
                 ->where('is_active', true)
@@ -140,6 +146,45 @@ class CategoryController extends BaseController
         ];
 
         return $this->sendResponse($data, 'Menu retrieved successfully', HTTP_OK);
+    }
+
+    public function recordGuestWifiCopy(Request $request)
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:64'],
+            'network_id' => ['required', 'integer'],
+        ]);
+        $code = Code::query()->where('code', $validated['code'])->where('is_active', true)->firstOrFail();
+        $servicePoint = $code->codable;
+        abort_unless($servicePoint instanceof ServicePoint && $servicePoint->is_active, HTTP_NOT_FOUND, 'This dine-in service point is not active.');
+        abort_unless($servicePoint->orderingChannels()->where('slug', 'dine_in')->exists(), HTTP_NOT_FOUND, 'This service point is not a dine-in QR code.');
+        $business = $servicePoint->business;
+        abort_unless($business?->is_active, HTTP_NOT_FOUND, 'This business is not active.');
+        abort_unless(
+            $business->orderingChannels()->where('ordering_channels.slug', 'dine_in')->where('ordering_channels.is_active', true)->wherePivot('is_enabled', true)->exists(),
+            HTTP_NOT_FOUND,
+            'Dine-in ordering is not enabled for this business.',
+        );
+
+        $copyCount = DB::transaction(function () use ($business, $servicePoint, $validated): int {
+            $setting = BusinessGuestWifiSetting::query()
+                ->where('business_id', $business->id)
+                ->whereKey($validated['network_id'])
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $allowedIds = app(\App\Services\Business\GuestWifiResolver::class)
+                ->forServicePoint($business, $servicePoint)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id);
+            abort_unless($allowedIds->contains((int) $setting->id), HTTP_NOT_FOUND, 'This Wi-Fi network is not assigned to the scanned location.');
+
+            $setting->increment('copy_count');
+
+            return (int) $setting->fresh()->copy_count;
+        });
+
+        return $this->sendResponse(['copy_count' => $copyCount], 'Guest Wi-Fi copy recorded.');
     }
 
     private function channelEnabled($business, string $channel): bool

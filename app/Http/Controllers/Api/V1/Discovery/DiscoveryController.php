@@ -162,6 +162,12 @@ class DiscoveryController extends BaseController
                 'district.city.country:id,name,iso2,flag',
                 'categories:id,business_id,name,is_active',
                 'categories.items:id,category_id,name,final_price,is_active',
+                'contacts' => fn ($contacts) => $contacts->where('is_active', true)->orderBy('id'),
+                'orderingChannels' => fn ($channels) => $channels
+                    ->where('ordering_channels.is_active', true)
+                    ->wherePivot('is_enabled', true)
+                    ->orderBy('ordering_channels.sort_order'),
+                'discoveryImages' => fn ($images) => $images->orderBy('sort_order')->orderBy('id'),
                 'servicePoints' => fn ($points) => $points
                     ->where('is_system_managed', true)
                     ->where('type', 'online')
@@ -238,6 +244,16 @@ class DiscoveryController extends BaseController
                 'country' => $business->district?->city?->country?->name,
                 'country_iso2' => $business->district?->city?->country?->iso2,
                 'country_flag' => $business->district?->city?->country?->flag,
+                'phone_numbers' => $business->contacts->pluck('contact')->filter()->values(),
+                'ordering_channels' => $business->orderingChannels->map(fn ($channel) => [
+                    'slug' => $channel->slug,
+                    'name' => $channel->name,
+                ])->values(),
+                'gallery' => $business->discoveryImages->map(fn ($image) => [
+                    'uuid' => $image->uuid,
+                    'url' => $image->url,
+                    'sort_order' => $image->sort_order,
+                ])->values(),
                 'image' => $business->image_url,
                 'logo' => $business->logo_url,
                 'online_ordering_enabled' => (bool) $business->online_ordering_enabled,

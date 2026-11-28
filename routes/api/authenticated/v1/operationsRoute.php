@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Operations\OperationsBusinessController;
 use App\Http\Controllers\Api\V1\Operations\OperationsDashboardController;
 use App\Http\Controllers\Api\V1\Operations\OperationsVendorController;
+use App\Http\Controllers\Api\V1\Business\BusinessGuestWifiController;
 use App\Http\Controllers\Api\V1\Operations\OnboardingPackageController;
 use Illuminate\Support\Facades\Route;
 
@@ -50,10 +51,13 @@ Route::prefix('operations')->group(function (): void {
         Route::get('vendors/{uuid}', [OperationsVendorController::class, 'show']);
         Route::get('businesses', [OperationsBusinessController::class, 'index']);
         Route::get('businesses/{uuid}', [OperationsBusinessController::class, 'show']);
+        Route::get('businesses/{uuid}/guest-wifi', [BusinessGuestWifiController::class, 'operationsShow']);
         Route::get('businesses/{uuid}/team', [OperationsBusinessController::class, 'team']);
         Route::get('businesses/{uuid}/sections', [OperationsBusinessController::class, 'sections']);
         Route::get('businesses/{uuid}/orders', [OperationsBusinessController::class, 'orders']);
         Route::patch('businesses/{uuid}/status', [OperationsBusinessController::class, 'updateStatus'])
+            ->middleware('permission:operations.businesses.manage');
+        Route::put('businesses/{uuid}/guest-wifi', [BusinessGuestWifiController::class, 'operationsUpdate'])
             ->middleware('permission:operations.businesses.manage');
         Route::patch('businesses/{uuid}/tax-status', [OperationsBusinessController::class, 'updateTaxStatus'])
             ->middleware('permission:operations.kyc.approve');

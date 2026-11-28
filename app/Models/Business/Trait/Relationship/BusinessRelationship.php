@@ -3,6 +3,7 @@
 namespace App\Models\Business\Trait\Relationship;
 
 use App\Models\Business\BusinessContacts;
+use App\Models\Business\BusinessDiscoveryImage;
 use App\Models\Business\BusinessType;
 use App\Models\Business\Vendor;
 use App\Models\Location\District;
@@ -17,6 +18,7 @@ use App\Models\Business\BusinessPayout;
 use App\Models\Business\BusinessPayoutAccount;
 use App\Models\Business\BusinessOnboardingPayment;
 use App\Models\Business\BusinessPaymentMethod;
+use App\Models\Business\BusinessGuestWifiSetting;
 use App\Models\Section\ServicePoint;
 
 trait BusinessRelationship
@@ -44,6 +46,18 @@ trait BusinessRelationship
     public function contacts()
     {
         return $this->hasMany(BusinessContacts::class, 'business_id', 'id');
+    }
+
+    public function discoveryImages()
+    {
+        return $this->hasMany(BusinessDiscoveryImage::class, 'business_id', 'id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    public function guestWifiSettings()
+    {
+        return $this->hasMany(BusinessGuestWifiSetting::class, 'business_id', 'id');
     }
 
     public function complianceDocuments()

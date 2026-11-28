@@ -78,6 +78,7 @@ class BusinessController extends BaseController
             ->getQuery()
             ->whereKey($business->id)
             ->firstOrFail();
+        $business->load('discoveryImages');
         $business->setAttribute('profile_permissions', app(\App\Services\Business\BusinessProfileAccess::class)->permissions($business));
         abort_unless($business->profile_permissions['can_view_profile'], HTTP_FORBIDDEN, 'You do not have access to this business.');
         $business->setAttribute('owner_summary', app(\App\Services\VendorOwnerSummary::class)->forVendor($business->vendor));
@@ -240,6 +241,90 @@ class BusinessController extends BaseController
         }
 
         return $this->sendResponse(['business' => $business->fresh()], 'Discovery image updated successfully.');
+    }
+
+    public function storeDiscoveryGalleryImage(Request $request, Business $business)
+    {
+        $this->canManageBusiness($business->vendor, $business);
+        $validated = $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:min_width=400,min_height=300,max_width=8000,max_height=8000'],
+        ]);
+
+        $disk = Storage::disk('public');
+        $directory = "business-discovery-gallery/{$business->uuid}";
+        $path = $validated['image']->store($directory, 'public');
+        abort_unless($path, 500, 'The gallery image could not be stored.');
+
+        try {
+            $image = DB::transaction(function () use ($business, $path, $validated): \App\Models\Business\BusinessDiscoveryImage {
+                $lockedBusiness = Business::query()->lockForUpdate()->findOrFail($business->id);
+                $images = $lockedBusiness->discoveryImages()->lockForUpdate()->get();
+                abort_if($images->count() >= 4, HTTP_UNPROCESSABLE_ENTITY, 'A business can have up to four discovery gallery photos.');
+
+                return $lockedBusiness->discoveryImages()->create([
+                    'disk' => 'public',
+                    'path' => $path,
+                    'mime_type' => $validated['image']->getMimeType() ?: 'application/octet-stream',
+                    'sort_order' => $images->max('sort_order') !== null ? $images->max('sort_order') + 1 : 0,
+                ]);
+            });
+        } catch (\Throwable $exception) {
+            $disk->delete($path);
+            throw $exception;
+        }
+
+        return $this->sendResponse(['image' => $image], 'Discovery gallery photo uploaded successfully.', HTTP_CREATED);
+    }
+
+    public function deleteDiscoveryGalleryImage(Business $business, \App\Models\Business\BusinessDiscoveryImage $image)
+    {
+        $this->canManageBusiness($business->vendor, $business);
+        abort_unless((int) $image->business_id === (int) $business->id, HTTP_NOT_FOUND);
+
+        [$disk, $path] = DB::transaction(function () use ($business, $image): array {
+            $lockedBusiness = Business::query()->lockForUpdate()->findOrFail($business->id);
+            $lockedImage = $lockedBusiness->discoveryImages()->lockForUpdate()->findOrFail($image->id);
+            $file = [$lockedImage->disk, $lockedImage->path];
+            $lockedImage->delete();
+
+            return $file;
+        });
+
+        Storage::disk($disk)->delete($path);
+
+        return $this->sendResponse([], 'Discovery gallery photo removed successfully.');
+    }
+
+    public function reorderDiscoveryGalleryImages(Request $request, Business $business)
+    {
+        $this->canManageBusiness($business->vendor, $business);
+        $validated = $request->validate([
+            'image_uuids' => ['required', 'array', 'min:1', 'max:4'],
+            'image_uuids.*' => ['required', 'string', 'uuid', 'distinct'],
+        ]);
+
+        $images = DB::transaction(function () use ($business, $validated) {
+            $lockedBusiness = Business::query()->lockForUpdate()->findOrFail($business->id);
+            $orderedImages = $lockedBusiness->discoveryImages()
+                ->whereIn('uuid', $validated['image_uuids'])
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('uuid');
+            abort_unless(
+                $orderedImages->count() === count($validated['image_uuids'])
+                    && $orderedImages->count() === $lockedBusiness->discoveryImages()->count(),
+                HTTP_UNPROCESSABLE_ENTITY,
+                'The gallery order must include every photo for this business.',
+            );
+
+            foreach ($validated['image_uuids'] as $position => $uuid) {
+                $orderedImages->get($uuid)->update(['sort_order' => $position]);
+            }
+
+            return $lockedBusiness->discoveryImages()->get();
+        });
+
+        return $this->sendResponse(['images' => $images], 'Discovery gallery order updated successfully.');
     }
 
     /**
