@@ -247,7 +247,7 @@ class BusinessController extends BaseController
     {
         $this->canManageBusiness($business->vendor, $business);
         $validated = $request->validate([
-            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:min_width=400,min_height=300,max_width=8000,max_height=8000'],
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:min_width=800,min_height=450,max_width=8000,max_height=8000'],
         ]);
 
         $disk = Storage::disk('public');
