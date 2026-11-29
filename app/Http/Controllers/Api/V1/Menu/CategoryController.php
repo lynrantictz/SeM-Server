@@ -42,6 +42,7 @@ class CategoryController extends BaseController
 
         $relationships = [
             'business',
+            'business.contacts' => fn ($query) => $query->where('is_active', true),
             'business.timezoneDefinition',
             'business.type',
             'business.vendor',

@@ -11,6 +11,10 @@ class Business extends BaseModel
 {
     use BusinessAttribute, BusinessRelationship;
 
+    protected $casts = [
+        'social_links' => 'array',
+    ];
+
     protected $appends = ['logo_url'];
 
     public function getLogoUrlAttribute(): ?string

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Business\BusinessMenuSettingsController;
 use App\Http\Controllers\Api\V1\Business\BusinessOrderController;
 use App\Http\Controllers\Api\V1\Business\BusinessPaymentController;
 use App\Http\Controllers\Api\V1\Business\BusinessStaffController;
+use App\Http\Controllers\Api\V1\Business\BusinessSocialLinksController;
 use App\Http\Controllers\Api\V1\Business\BusinessStaffRoleController;
 use App\Http\Controllers\Api\V1\Business\BusinessTypeController;
 use App\Http\Controllers\Api\V1\Business\ComplianceDocumentController;
@@ -19,6 +20,7 @@ Route::get('business-staff-roles', [BusinessStaffRoleController::class, 'index']
 Route::get('timezones', [TimezoneController::class, 'index']);
 
 Route::group(['prefix' => 'businesses'], function () {
+    Route::put('{business}/social-links', [BusinessSocialLinksController::class, 'update']);
     Route::get('{business}/billing/invoices', [\App\Http\Controllers\Api\V1\Business\BusinessInvoiceTableController::class, 'invoices']);
     Route::get('{business}/billing/invoices/export', [\App\Http\Controllers\Api\V1\Business\BusinessInvoiceTableController::class, 'export']);
     Route::get('{business}/billing/invoices/{invoice}/orders', [\App\Http\Controllers\Api\V1\Business\BusinessInvoiceTableController::class, 'orders']);

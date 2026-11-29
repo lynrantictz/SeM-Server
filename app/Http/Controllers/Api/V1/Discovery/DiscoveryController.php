@@ -245,6 +245,7 @@ class DiscoveryController extends BaseController
                 'country_iso2' => $business->district?->city?->country?->iso2,
                 'country_flag' => $business->district?->city?->country?->flag,
                 'phone_numbers' => $business->contacts->pluck('contact')->filter()->values(),
+                'social_links' => collect($business->social_links ?? [])->values(),
                 'ordering_channels' => $business->orderingChannels->map(fn ($channel) => [
                     'slug' => $channel->slug,
                     'name' => $channel->name,
