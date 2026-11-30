@@ -14,6 +14,13 @@ class CountryRepository extends BaseRepository
         return $this->query()->with(['cities', 'cities.districts']);
     }
 
+    public function getPhoneCodes()
+    {
+        return $this->query()
+            ->select(['id', 'name', 'iso2', 'iso3', 'currency', 'phone_code', 'flag', 'uuid'])
+            ->orderBy('name');
+    }
+
     public function getById($id)
     {
 //        $this->query()->with(['cities', 'districts'])

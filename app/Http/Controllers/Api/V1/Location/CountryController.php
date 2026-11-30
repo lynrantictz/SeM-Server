@@ -20,6 +20,12 @@ class CountryController extends BaseController
         return $this->sendResponse($response, 'Countries retrieved successfully', HTTP_OK);
     }
 
+    public function getPhoneCodes()
+    {
+        $response['countries'] = $this->countries->getPhoneCodes()->get();
+        return $this->sendResponse($response, 'Country calling codes retrieved successfully', HTTP_OK);
+    }
+
     public function getById($id)
     {
         $response['country'] = $this->countries->getById($id);

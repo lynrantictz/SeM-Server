@@ -622,6 +622,92 @@ class OrderController extends BaseController
         ], 'A new verification code is being sent to your WhatsApp number.', HTTP_OK);
     }
 
+    /** Replace the phone number and code on an uncompleted guest checkout. */
+    public function changeCheckoutVerificationPhone(Request $request, string $uuid)
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'min:8', 'max:16'],
+        ]);
+
+        if (! $this->canDeliverCheckoutVerification()) {
+            return $this->sendError('Phone verification delivery is not configured.', [], 503);
+        }
+
+        $checkoutSnapshot = OrderCheckoutVerification::query()->where('uuid', $uuid)->first();
+        if (! $checkoutSnapshot) {
+            return $this->sendError('Checkout verification was not found.', [], HTTP_NOT_FOUND);
+        }
+
+        $code = Code::query()->with('codable.business.district.city.country')->find($checkoutSnapshot->code_id);
+        $businessCountry = $code?->codable?->business?->district?->city?->country?->iso2;
+        if (! $code || ! $businessCountry) {
+            return $this->sendError('The business country could not be determined for this checkout.', [], HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
+            $phone = (new PhoneNumberNormalizer())->normalize($validated['phone'], $businessCountry);
+        } catch (InvalidPhoneNumberException $exception) {
+            return $this->sendError($exception->getMessage(), [], HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $result = DB::transaction(function () use ($uuid, $phone) {
+            $checkout = OrderCheckoutVerification::query()
+                ->where('uuid', $uuid)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $checkout) {
+                return ['error' => 'Checkout verification was not found.', 'status' => HTTP_NOT_FOUND];
+            }
+            if ($checkout->order_id || $checkout->verified_at) {
+                return ['error' => 'This checkout has already been verified.', 'status' => HTTP_UNPROCESSABLE_ENTITY];
+            }
+
+            $sessionExpiresAt = $checkout->created_at->copy()->addMinutes(self::CHECKOUT_SESSION_MINUTES);
+            if (now()->gte($sessionExpiresAt)) {
+                return ['error' => 'This checkout has expired. Please start checkout again.', 'status' => 410];
+            }
+            if ($checkout->phone === $phone) {
+                return ['error' => 'Enter a different phone number to receive a new code.', 'status' => HTTP_UNPROCESSABLE_ENTITY];
+            }
+            if ($checkout->resend_count >= 3) {
+                return ['error' => 'The maximum number of codes has been sent for this checkout. Start checkout again to use another number.', 'status' => 429];
+            }
+
+            $otp = (string) random_int(1000, 9999);
+            $codeExpiresAt = min(now()->addMinutes(self::CHECKOUT_CODE_MINUTES), $sessionExpiresAt);
+            $sendVersion = $checkout->whatsapp_send_version + 1;
+            $checkout->forceFill([
+                'phone' => $phone,
+                'verification_code' => Hash::make($otp),
+                'code_sent_at' => now(),
+                'attempts' => 0,
+                'resend_count' => $checkout->resend_count + 1,
+                'expires_at' => $codeExpiresAt,
+                'whatsapp_send_version' => $sendVersion,
+                'whatsapp_status' => 'queued',
+                'whatsapp_message_id' => null,
+                'whatsapp_sent_at' => null,
+                'whatsapp_last_attempt_at' => null,
+                'whatsapp_failure_reason' => null,
+            ])->save();
+
+            DB::afterCommit(fn () => SendOrderCheckoutVerificationWhatsApp::dispatch($checkout->uuid, $otp, $sendVersion)
+                ->onQueue(config('whatsapp.queue')));
+
+            return ['checkout' => $checkout];
+        });
+
+        if (isset($result['error'])) {
+            return $this->sendError($result['error'], [], $result['status']);
+        }
+
+        return $this->sendResponse([
+            'phone' => '+' . $phone,
+            'resend_available_at' => now()->addSeconds(20),
+        ], 'A new verification code is being sent to your updated WhatsApp number.', HTTP_OK);
+    }
+
     public function resumeCheckoutVerification(string $uuid)
     {
         $checkout = OrderCheckoutVerification::query()->where('uuid', $uuid)->first();

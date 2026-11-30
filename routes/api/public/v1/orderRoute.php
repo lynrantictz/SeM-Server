@@ -22,6 +22,7 @@ Route::group(['prefix' => 'orders'], function () {
    Route::get('checkout-verifications/{uuid}', [OrderController::class, 'resumeCheckoutVerification'])->middleware('throttle:10,1');
    Route::post('checkout-verifications/{uuid}/confirm', [OrderController::class, 'confirmCheckoutVerification'])->middleware('throttle:10,1');
    Route::post('checkout-verifications/{uuid}/resend', [OrderController::class, 'resendCheckoutVerification'])->middleware('throttle:6,1');
+   Route::put('checkout-verifications/{uuid}/phone', [OrderController::class, 'changeCheckoutVerificationPhone'])->middleware('throttle:6,1');
    Route::get('{number}/payment-methods', [OrderController::class, 'paymentMethods']);
    Route::get('{number}/receipt', [OrderController::class, 'receipt'])->middleware('throttle:30,1');
    Route::get('{number}/receipt/verify/{token}', [OrderController::class, 'verifyReceipt'])->middleware('throttle:60,1');

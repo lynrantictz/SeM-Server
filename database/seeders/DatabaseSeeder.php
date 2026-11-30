@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(LocationSeeder::class);
+        $this->call(WorldCountrySeeder::class);
         $this->call(CurrencySeeder::class);
         $this->call(OrderStatusSeeder::class);
         $this->call(PaymentMethodSeeder::class);

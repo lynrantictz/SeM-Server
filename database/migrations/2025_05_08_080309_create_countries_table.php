@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('iso2')->unique();
             $table->string('iso3')->unique();
             $table->string('currency');
-            $table->string('phone_code')->unique();
+            $table->string('phone_code')->index();
             $table->string('flag');
             $table->uuid('uuid')->unique();
             $table->timestamps();
